@@ -27,16 +27,35 @@ trap 'kill "$SNIFF_PID" 2>/dev/null; pkill -f "tcpdump -l -n -i" 2>/dev/null' EX
 
 now_blocked() { [ "$(read_field "$STATE_FILE" blocked)" = "true" ]; }
 
+# Session latch: a YouTube DNS lookup seen within DNS_WINDOW turns the session
+# on; it stays on through DNS-quiet playback and clears after SESSION_GRACE of
+# no media playback. A tick counts only while DDG is playing AND in a session.
+DNS_WINDOW=180      # seconds: recent YouTube DNS marks/keeps the session live
+SESSION_GRACE=120   # seconds of no playback before the session ends
+yt_session=0
+idle_secs=0
+
 while true; do
-  # Active tick if a YouTube DNS lookup was stamped within the last $tick seconds.
-  dns=0
+  # Is a YouTube DNS lookup recent? (marks this as a YouTube session)
   if [ -f "$ACT_FILE" ]; then
     mt="$(stat -f %m "$ACT_FILE" 2>/dev/null || echo 0)"
-    now="$(date +%s)"
-    [ $(( now - mt )) -le "$tick" ] && dns=1
+    [ $(( $(date +%s) - mt )) -le "$DNS_WINDOW" ] && yt_session=1
   fi
 
-  result="$(account_tick "$STATE_FILE" "$(today_date)" "$tick" "$limit" "$dns")"
+  # Is DuckDuckGo actively playing media right now?
+  play=0; ddg_playing && play=1
+
+  if [ "$play" = 1 ]; then
+    idle_secs=0
+  else
+    idle_secs=$(( idle_secs + tick ))
+    [ "$idle_secs" -ge "$SESSION_GRACE" ] && yt_session=0
+  fi
+
+  # Count the tick only while actually playing within a YouTube session.
+  active=0; [ "$play" = 1 ] && [ "$yt_session" = 1 ] && active=1
+
+  result="$(account_tick "$STATE_FILE" "$(today_date)" "$tick" "$limit" "$active")"
 
   case "$result" in
     RESET)

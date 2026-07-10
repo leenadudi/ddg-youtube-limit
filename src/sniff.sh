@@ -8,6 +8,13 @@ default_iface() {
   [ -n "$i" ] && echo "$i" || echo en0
 }
 
+# ddg_playing -> exit 0 if DuckDuckGo currently holds a media-playback power
+# assertion (a <video>/<audio> element is actively playing). This is the
+# continuous "is a video playing" signal; DNS activity only marks the session.
+ddg_playing() {
+  pmset -g assertions 2>/dev/null | grep -q 'DuckDuckGo).*HTMLMediaElement playback'
+}
+
 sniff_loop() {
   local iface; iface="$(default_iface)"
   mkdir -p "$YL_DIR" 2>/dev/null

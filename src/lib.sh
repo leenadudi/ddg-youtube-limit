@@ -37,8 +37,8 @@ write_state3() {
     "$date" "$active" "$blocked" > "$file"
 }
 
-# account_tick STATE_FILE TODAY TICK_SECONDS LIMIT_SECONDS DNS_ACTIVE
-# DNS_ACTIVE=1 means a YouTube DNS lookup occurred within this tick window.
+# account_tick STATE_FILE TODAY TICK_SECONDS LIMIT_SECONDS ACTIVE
+# ACTIVE=1 means this tick counts toward the budget (DDG playing a YouTube video).
 # Updates state, echoes RESET | BLOCK | ACTIVE | OK.
 account_tick() {
   local sf="$1" today="$2" tick="$3" limit="$4" dns="$5"
